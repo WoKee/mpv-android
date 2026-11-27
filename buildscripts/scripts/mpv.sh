@@ -39,6 +39,10 @@ unset CC CXX # meson wants these unset
 
 check_iconv_files
 patch_mpv_iconv_dependency
+hls_patch=../../patches/mpv-http-hls-probe.patch
+if ! git apply --reverse --check "$hls_patch" 2>/dev/null; then
+	git apply "$hls_patch"
+fi
 
 meson setup "$build" --cross-file "$prefix_dir"/crossfile.txt \
 	--default-library shared \

@@ -1,0 +1,36 @@
+diff --git a/demux/demux_lavf.c b/demux/demux_lavf.c
+index 4d91983e17..7d6d2fda45 100644
+--- a/demux/demux_lavf.c
++++ b/demux/demux_lavf.c
+@@ -426,6 +426,20 @@ static char *remove_prefix(char *s, const char *const *prefixes)
+ static const char *const prefixes[] =
+     {"ffmpeg://", "lavf://", "avdevice://", "av://", NULL};
+ 
++static bool is_http_hls_manifest(const char *url, const AVProbeData *probe)
++{
++    if (!av_stristart(url, "http://", NULL) && !av_stristart(url, "https://", NULL))
++        return false;
++
++    bstr data = {probe->buf, probe->buf_size};
++    if (!bstr_startswith0(data, "#EXTM3U\n") && !bstr_startswith0(data, "#EXTM3U\r\n"))
++        return false;
++
++    return bstr_find0(data, "\n#EXT-X-STREAM-INF:") >= 0 ||
++           bstr_find0(data, "\n#EXT-X-TARGETDURATION:") >= 0 ||
++           bstr_find0(data, "\n#EXT-X-MEDIA-SEQUENCE:") >= 0;
++}
++
+ static int lavf_check_file(demuxer_t *demuxer, enum demux_check check)
+ {
+     lavf_priv_t *priv = demuxer->priv;
+@@ -498,6 +512,10 @@ static int lavf_check_file(demuxer_t *demuxer, enum demux_check check)
+                 final_probe = true;
+             avpd.buf_size = nsize;
+ 
++            // Some HTTP proxies serve HLS without a playlist extension or MIME type.
++            if (lavfdopts->allow_mimetype && is_http_hls_manifest(priv->filename, &avpd))
++                avpd.mime_type = "application/vnd.apple.mpegurl";
++
+             priv->avif = av_probe_input_format2(&avpd, avpd.buf_size > 0, &score);
+         }
+ 
